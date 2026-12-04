@@ -1,0 +1,12 @@
+{
+  "ts": 1796408208,
+  "provider_raw": 622,
+  "white_raw": 91,
+  "merged_raw": 713,
+  "valid": 103,
+  "live": 103,
+  "dups": 610,
+  "provider": "https://raw.githack.com/igareck/vpn-configs-for-russia/main/WHITE-CIDR-RU-all.txt",
+  "elapsed_s": 2.24,
+  "mode": "download-filter-live"
+}
