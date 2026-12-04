@@ -469,7 +469,6 @@ def publish_public_live(links: list[str]) -> None:
         print(f"[publish] FAIL {e}", flush=True)
 
 
-EXTRA_URL = "https://raw.githubusercontent.com/Diversan313/apex-parser/main/subs/main/alive_bs.txt"  # вместо white.txt
 
 
 def _token() -> str:
@@ -479,18 +478,6 @@ def _token() -> str:
         or os.environ.get("LIVE_VPN_PUSH_TOKEN")
         or ""
     )
-
-
-def fetch_extra_links() -> list[str]:
-    """Доп. источник вместо white: Diversan apex alive_bs."""
-    try:
-        text = fetch(EXTRA_URL)
-        found = extract_links(text)
-        print(f"[2/extra] Diversan apex +{len(found)}", flush=True)
-        return found
-    except Exception as e:
-        print(f"[2/extra] skip ({e})", flush=True)
-        return []
 
 
 
@@ -511,11 +498,7 @@ def main() -> int:
         except Exception as e:
             print(f"[1/download] FAIL {url[:60]}: {e}", flush=True)
 
-    # 1b) white
-    extra_raw = fetch_extra_links()
-    raw.extend(extra_raw)
-    print(f"[1/download] extra +{len(extra_raw)} total_raw={len(raw)}", flush=True)
-
+        
     # 2) filter (+ dedupe inside apply_filters)
     before = len(raw)
     out = apply_filters(raw)
@@ -533,8 +516,7 @@ def main() -> int:
 
     meta = {
         "ts": int(time.time()),
-        "provider_raw": before - len(extra_raw),
-        "extra_raw": len(extra_raw),
+        "provider_raw": before,
         "merged_raw": before,
         "valid": len(out),
         "live": len(out),

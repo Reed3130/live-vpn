@@ -1,11 +1,11 @@
-// Vercel serverless: odd-hour cycle (12/day). Mirrors scripts/live_probe/probe_live.py filters.
+// Vercel serverless: odd-hour cycle (12/day). Same filters as probe_live.py
 const PROVIDERS = [
   "https://raw.githack.com/igareck/vpn-configs-for-russia/main/WHITE-CIDR-RU-all.txt",
   "https://raw.githack.com/igareck/vpn-configs-for-russia/main/WHITE-SNI-RU-all.txt",
   "https://raw.githack.com/igareck/vpn-configs-for-russia/main/WHITE-CIDR-RU-checked.txt",
   "https://raw.githack.com/igareck/vpn-configs-for-russia/main/Vless-Reality-White-Lists-Rus-Mobile.txt",
+  "https://raw.githubusercontent.com/Diversan313/apex-parser/main/subs/main/alive_bs.txt",
 ];
-const EXTRA_URL = "https://raw.githubusercontent.com/Diversan313/apex-parser/main/subs/main/alive_bs.txt"; // вместо white
 const LINK_RE = /(?:vless|vmess|trojan|ss|ssr|hysteria2|hy2|tuic|wireguard):\/\/[^\s<>"']+/gi;
 const ALLOW = new Set(["vless","vmess","trojan","ss","ssr","hysteria2","hy2","tuic","wireguard"]);
 const DENY_SCHEME = new Set(["naive","naive+https","naive+http","mieru","trusttunnel","sudoku","masque","h3","quic-masque","anytls","juicity","brook","hysteria","hy","shadowtls","ssh","snell"]);
@@ -22,7 +22,6 @@ function extract(text) {
   const out = [];
   const m = text.match(LINK_RE) || [];
   out.push(...m);
-  // try base64 whole-file
   if (m.length < 5 && text.length > 40 && !text.includes("://")) {
     const dec = b64pad(text.trim());
     if (dec) out.push(...(dec.match(LINK_RE) || []));
@@ -39,10 +38,10 @@ function ok(link) {
   if (UA_RE.test(link) || INACT_RE.test(link)) return false;
   if (link.length < 20 || link.length > 8000) return false;
   if (/\s/.test(link) || /</.test(link)) return false;
-  if (s === "vless" || s === "trojan") {
+  if (s === "vless") {
     const rest = link.split("://")[1] || "";
     const id = rest.split("@")[0] || "";
-    if (id && !UUID_RE.test(id) && s === "vless") return false;
+    if (id && !UUID_RE.test(id)) return false;
   }
   return true;
 }
@@ -69,72 +68,42 @@ async function ghPut(path, content, token, message) {
     const g = await fetch(api, { headers: { Authorization: `Bearer ${token}`, Accept: "application/vnd.github+json" } });
     if (g.ok) sha = (await g.json()).sha;
   } catch {}
-  const body = {
-    message,
-    content: Buffer.from(content, "utf8").toString("base64"),
-    branch: "main",
-  };
+  const body = { message, content: Buffer.from(content, "utf8").toString("base64"), branch: "main" };
   if (sha) body.sha = sha;
   const r = await fetch(api, {
     method: "PUT",
-    headers: {
-      Authorization: `Bearer ${token}`,
-      Accept: "application/vnd.github+json",
-      "Content-Type": "application/json",
-    },
+    headers: { Authorization: `Bearer ${token}`, Accept: "application/vnd.github+json", "Content-Type": "application/json" },
     body: JSON.stringify(body),
   });
-  if (!r.ok) {
-    const t = await r.text();
-    throw new Error(`gh put ${path}: ${r.status} ${t.slice(0, 200)}`);
-  }
+  if (!r.ok) throw new Error(`gh put ${path}: ${r.status} ${(await r.text()).slice(0, 200)}`);
   return r.status;
 }
 
 module.exports = async function handler(req, res) {
-  // Vercel Cron sends Authorization: Bearer CRON_SECRET if set
   const secret = process.env.CRON_SECRET;
   if (secret) {
     const auth = req.headers["authorization"] || "";
-    if (auth !== `Bearer ${secret}`) {
-      // allow manual ?key=
-      const q = req.query || {};
-      if (q.key !== secret) return res.status(401).json({ error: "unauthorized" });
-    }
+    const q = req.query || {};
+    if (auth !== `Bearer ${secret}` && q.key !== secret) return res.status(401).json({ error: "unauthorized" });
   }
   const token = process.env.GH_TOKEN || process.env.GITHUB_TOKEN || process.env.LIVE_VPN_PUSH_TOKEN;
   if (!token) return res.status(500).json({ error: "no GH_TOKEN" });
-
   const started = Date.now();
   let raw = [];
   const errors = [];
   for (const u of PROVIDERS) {
     try {
-      const t = await fetchText(u);
-      const links = extract(t);
-      raw.push(...links);
+      const text = await fetchText(u);
+      raw.push(...extract(text));
     } catch (e) {
       errors.push(String(e.message || e));
     }
   }
-  try {
-    const wt = await fetchText(EXTRA_URL);
-    raw.push(...extract(wt));
-  } catch (e) {
-    errors.push("extra:" + (e.message || e));
-  }
   const before = raw.length;
   raw = dedupe(raw).filter(ok);
   const body = raw.join("\n") + (raw.length ? "\n" : "");
-  await ghPut("live.txt", body, token, `chore: live.txt (Vercel odd-hour) n=${raw.length}`);
-  const status = {
-    ts: new Date().toISOString(),
-    source: "vercel",
-    raw: before,
-    live: raw.length,
-    ms: Date.now() - started,
-    errors: errors.slice(0, 5),
-  };
+  await ghPut("live.txt", body, token, `chore: live.txt (Vercel) n=${raw.length}`);
+  const status = { ts: new Date().toISOString(), source: "vercel", raw: before, live: raw.length, ms: Date.now() - started, errors: errors.slice(0, 5) };
   try {
     await ghPut("scripts/live_probe/status.json", JSON.stringify(status, null, 2) + "\n", token, "chore: status (Vercel)");
   } catch {}
