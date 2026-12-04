@@ -2,3 +2,4 @@ https://raw.githack.com/igareck/vpn-configs-for-russia/main/WHITE-CIDR-RU-all.tx
 https://raw.githack.com/igareck/vpn-configs-for-russia/main/WHITE-SNI-RU-all.txt
 https://raw.githack.com/igareck/vpn-configs-for-russia/main/WHITE-CIDR-RU-checked.txt
 https://raw.githack.com/igareck/vpn-configs-for-russia/main/Vless-Reality-White-Lists-Rus-Mobile.txt
+https://raw.githubusercontent.com/Diversan313/apex-parser/main/subs/main/alive_bs.txt

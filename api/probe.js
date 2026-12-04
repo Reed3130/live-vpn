@@ -5,7 +5,7 @@ const PROVIDERS = [
   "https://raw.githack.com/igareck/vpn-configs-for-russia/main/WHITE-CIDR-RU-checked.txt",
   "https://raw.githack.com/igareck/vpn-configs-for-russia/main/Vless-Reality-White-Lists-Rus-Mobile.txt",
 ];
-const WHITE_URL = "https://raw.githubusercontent.com/Reed3130/live-vpn/main/white.txt";
+const EXTRA_URL = "https://raw.githubusercontent.com/Diversan313/apex-parser/main/subs/main/alive_bs.txt"; // вместо white
 const LINK_RE = /(?:vless|vmess|trojan|ss|ssr|hysteria2|hy2|tuic|wireguard):\/\/[^\s<>"']+/gi;
 const ALLOW = new Set(["vless","vmess","trojan","ss","ssr","hysteria2","hy2","tuic","wireguard"]);
 const DENY_SCHEME = new Set(["naive","naive+https","naive+http","mieru","trusttunnel","sudoku","masque","h3","quic-masque","anytls","juicity","brook","hysteria","hy","shadowtls","ssh","snell"]);
@@ -118,10 +118,10 @@ module.exports = async function handler(req, res) {
     }
   }
   try {
-    const wt = await fetchText(WHITE_URL);
+    const wt = await fetchText(EXTRA_URL);
     raw.push(...extract(wt));
   } catch (e) {
-    errors.push("white:" + (e.message || e));
+    errors.push("extra:" + (e.message || e));
   }
   const before = raw.length;
   raw = dedupe(raw).filter(ok);

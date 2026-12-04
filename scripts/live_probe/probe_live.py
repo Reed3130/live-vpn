@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Lives in Reed3130/live-vpn (public). Cycle:
-  1) download providers + white
+  1) download providers + Diversan apex (вместо white)
   2) filter (UA, dups, broken, mihomo schemes)
   3) write live.txt
 No ping, no parse/pack of configs. Public live-vpn: live.txt + white.txt.
@@ -469,8 +469,7 @@ def publish_public_live(links: list[str]) -> None:
         print(f"[publish] FAIL {e}", flush=True)
 
 
-WHITE_URL = "https://raw.githubusercontent.com/Reed3130/live-vpn/main/white.txt"
-WHITE_API = "https://api.github.com/repos/Reed3130/live-vpn/contents/white.txt"
+EXTRA_URL = "https://raw.githubusercontent.com/Diversan313/apex-parser/main/subs/main/alive_bs.txt"  # вместо white.txt
 
 
 def _token() -> str:
@@ -482,35 +481,17 @@ def _token() -> str:
     )
 
 
-def fetch_white_links() -> list[str]:
-    """Скачать white.txt (API с токеном надёжнее raw-CDN)."""
-    token = _token()
-    if token:
-        try:
-            req = urllib.request.Request(
-                WHITE_API,
-                headers={
-                    "Authorization": f"Bearer {token}",
-                    "Accept": "application/vnd.github+json",
-                    "User-Agent": UA,
-                },
-            )
-            with urllib.request.urlopen(req, timeout=25) as r:
-                data = json.loads(r.read().decode())
-                text = base64.b64decode(data.get("content") or "").decode("utf-8", errors="ignore")
-                found = extract_links(text)
-                print(f"[2/white] API +{len(found)}", flush=True)
-                return found
-        except Exception as e:
-            print(f"[2/white] API fail: {e}", flush=True)
+def fetch_extra_links() -> list[str]:
+    """Доп. источник вместо white: Diversan apex alive_bs."""
     try:
-        text = fetch(WHITE_URL)
+        text = fetch(EXTRA_URL)
         found = extract_links(text)
-        print(f"[2/white] raw +{len(found)}", flush=True)
+        print(f"[2/extra] Diversan apex +{len(found)}", flush=True)
         return found
     except Exception as e:
-        print(f"[2/white] skip ({e})", flush=True)
+        print(f"[2/extra] skip ({e})", flush=True)
         return []
+
 
 
 def main() -> int:
@@ -531,9 +512,9 @@ def main() -> int:
             print(f"[1/download] FAIL {url[:60]}: {e}", flush=True)
 
     # 1b) white
-    white_raw = fetch_white_links()
-    raw.extend(white_raw)
-    print(f"[1/download] white +{len(white_raw)} total_raw={len(raw)}", flush=True)
+    extra_raw = fetch_extra_links()
+    raw.extend(extra_raw)
+    print(f"[1/download] extra +{len(extra_raw)} total_raw={len(raw)}", flush=True)
 
     # 2) filter (+ dedupe inside apply_filters)
     before = len(raw)
@@ -552,8 +533,8 @@ def main() -> int:
 
     meta = {
         "ts": int(time.time()),
-        "provider_raw": before - len(white_raw),
-        "white_raw": len(white_raw),
+        "provider_raw": before - len(extra_raw),
+        "extra_raw": len(extra_raw),
         "merged_raw": before,
         "valid": len(out),
         "live": len(out),
