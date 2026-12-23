@@ -1,10 +1,11 @@
-// Vercel serverless: odd-hour cycle (12/day). Same filters as probe_live.py
+// Vercel serverless: daily backup (Hobby limit). Same filters as probe_live.py
 const PROVIDERS = [
   "https://raw.githack.com/igareck/vpn-configs-for-russia/main/WHITE-CIDR-RU-all.txt",
   "https://raw.githack.com/igareck/vpn-configs-for-russia/main/WHITE-SNI-RU-all.txt",
   "https://raw.githack.com/igareck/vpn-configs-for-russia/main/WHITE-CIDR-RU-checked.txt",
   "https://raw.githack.com/igareck/vpn-configs-for-russia/main/Vless-Reality-White-Lists-Rus-Mobile.txt",
   "https://raw.githubusercontent.com/Diversan313/apex-parser/main/subs/main/alive_bs.txt",
+  "https://sub.vlessfo.ru/vlessforu/working_configs.txt",
 ];
 const LINK_RE = /(?:vless|vmess|trojan|ss|ssr|hysteria2|hy2|tuic|wireguard):\/\/[^\s<>"']+/gi;
 const ALLOW = new Set(["vless","vmess","trojan","ss","ssr","hysteria2","hy2","tuic","wireguard"]);
