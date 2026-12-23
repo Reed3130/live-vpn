@@ -1,13 +1,6 @@
 {
-  "ts": 1766516460,
-  "provider_raw": 353,
-  "merged_raw": 353,
-  "valid": 255,
-  "live": 255,
-  "dups": 72,
-  "provider": "https://sub.vlessfo.ru/vlessforu/working_configs.txt",
-  "elapsed_s": 0.63,
-  "mode": "download-filter-live",
-  "providers_count": 6,
-  "note": "added Vlessforu; GH hourly; Vercel daily hobby"
+  "ts": 1766520750,
+  "live": 231,
+  "mode": "download-filter-light-tcp",
+  "note": "no Бесплатный name filter; light TCP after filters; GH :05 + :35"
 }
