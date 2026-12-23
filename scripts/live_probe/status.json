@@ -1,11 +1,13 @@
 {
-  "ts": 1796410299,
-  "provider_raw": 756,
-  "merged_raw": 756,
-  "valid": 166,
-  "live": 166,
-  "dups": 590,
-  "provider": "https://raw.githack.com/igareck/vpn-configs-for-russia/main/WHITE-CIDR-RU-all.txt",
-  "elapsed_s": 1.74,
-  "mode": "download-filter-live"
+  "ts": 1766516460,
+  "provider_raw": 353,
+  "merged_raw": 353,
+  "valid": 255,
+  "live": 255,
+  "dups": 72,
+  "provider": "https://sub.vlessfo.ru/vlessforu/working_configs.txt",
+  "elapsed_s": 0.63,
+  "mode": "download-filter-live",
+  "providers_count": 6,
+  "note": "added Vlessforu; GH hourly; Vercel daily hobby"
 }
