@@ -25,12 +25,13 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Restore probe from last good + filter Бесплатный
+      - name: Restore base probe + enhance (white + light TCP)
         run: |
           set -e
           f=scripts/live_probe/probe_live.py
           curl -fsSL -o "$f" "https://raw.githubusercontent.com/Reed3130/live-vpn/249e9db/scripts/live_probe/probe_live.py"
-          python3 scripts/live_probe/patch_filter.py
+          python3 scripts/live_probe/enhance.py
+          python3 -m py_compile "$f"
 
       - name: Run probe
         env:
@@ -47,17 +48,16 @@ jobs:
             "raw: https://raw.githubusercontent.com/Reed3130/live-vpn/main/live.txt" \
             > README.md
           cat README.md
-          echo -n "besplat: "
-          grep -ci бесплат live.txt || echo 0
+          wc -l live.txt
 
       - name: Commit
         run: |
           git config user.name "avk-live-bot"
           git config user.email "bot@users.noreply.github.com"
-          git add live.txt README.md scripts/live_probe/status.json scripts/live_probe/probe_live.py scripts/live_probe/patch_filter.py || true
+          git add live.txt README.md scripts/live_probe/status.json scripts/live_probe/probe_live.py scripts/live_probe/enhance.py || true
           if git diff --staged --quiet; then
             echo "no changes"
           else
-            git commit -m "chore: live.txt + README (no Бесплатный)"
+            git commit -m "chore: live.txt + README (light TCP)"
             git push origin HEAD:main || true
           fi

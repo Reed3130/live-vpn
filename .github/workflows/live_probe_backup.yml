@@ -23,13 +23,16 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Run probe
+      - name: Restore + enhance + run
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -e
-          python3 scripts/live_probe/probe_live.py
+          f=scripts/live_probe/probe_live.py
+          curl -fsSL -o "$f" "https://raw.githubusercontent.com/Reed3130/live-vpn/249e9db/scripts/live_probe/probe_live.py"
+          python3 scripts/live_probe/enhance.py
+          python3 "$f"
           n=$(grep -cve '^[[:space:]]*$' live.txt || echo 0)
           stamp=$(TZ=Europe/Moscow date '+%d.%m.%Y %H:%M:%S')
           printf '%s\n' \
@@ -41,5 +44,5 @@ jobs:
         run: |
           git config user.name "avk-live-bot"
           git config user.email "bot@users.noreply.github.com"
-          git add live.txt README.md scripts/live_probe/status.json || true
-          if git diff --staged --quiet; then echo no changes; else git commit -m "chore: live.txt + README (backup)" && git push origin HEAD:main || true; fi
+          git add live.txt README.md scripts/live_probe/status.json scripts/live_probe/probe_live.py || true
+          if git diff --staged --quiet; then echo no changes; else git commit -m "chore: live.txt (backup light TCP)" && git push origin HEAD:main || true; fi
