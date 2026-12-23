@@ -1,0 +1,98 @@
+name: Restore probe
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  restore:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Restore probe from last good commit and patch filter
+        run: |
+          set -e
+          git checkout 249e9db -- scripts/live_probe/probe_live.py
+          python3 << 'PY'
+          from pathlib import Path
+          p = Path("scripts/live_probe/probe_live.py")
+          t = p.read_text(encoding="utf-8")
+          if "from datetime import datetime" not in t:
+              t = t.replace("from __future__ import annotations\n", "from __future__ import annotations\n\nfrom datetime import datetime, timezone, timedelta\n")
+          if "README_FILE" not in t:
+              t = t.replace(
+                  'META_FILE = Path(__file__).resolve().parent / "status.json"\n',
+                  'META_FILE = Path(__file__).resolve().parent / "status.json"\nREADME_FILE = ROOT / "README.md"\nRAW_LIVE = "https://raw.githubusercontent.com/Reed3130/live-vpn/main/live.txt"\n',
+              )
+          needle = '''def is_bad_display_name(link: str) -> bool:
+    name = link_display_name(link)
+    low = (name or "").lower().strip()
+    frag = ""
+    if "#" in link:
+        frag = unquote(link.split("#", 1)[1]).lower().strip()
+    if low == "none" or frag == "none":
+        return True
+'''
+          insert = '''def is_bad_display_name(link: str) -> bool:
+    name = link_display_name(link)
+    low = (name or "").lower().strip()
+    frag = ""
+    if "#" in link:
+        frag = unquote(link.split("#", 1)[1]).lower().strip()
+    blob = (low + " " + frag + " " + link.lower())
+    if ("бесплат" in blob or "besplat" in blob or "free vpn" in blob or "freevpn" in blob or "vlessforu" in blob):
+        return True
+    if low == "none" or frag == "none":
+        return True
+'''
+          if "бесплат" not in t and needle in t:
+              t = t.replace(needle, insert, 1)
+          if "white.txt (repo)" not in t:
+              n2 = 'print(f"[1/download] FAIL {url[:60]}: {e}", flush=True)\n'
+              add = n2 + '''
+    white = ROOT / "white.txt"
+    if white.is_file():
+        try:
+            found = extract_links(white.read_text(encoding="utf-8", errors="ignore"))
+            print(f"[1/download] +{len(found)} from white.txt (repo)", flush=True)
+            raw.extend(found)
+        except Exception as e:
+            print(f"[1/download] white.txt FAIL: {e}", flush=True)
+'''
+              if n2 in t:
+                  t = t.replace(n2, add, 1)
+          if "def write_readme" not in t:
+              block = '''
+def write_readme(n: int) -> None:
+    now = datetime.now(timezone(timedelta(hours=3)))
+    stamp = now.strftime("%d.%m.%Y %H:%M:%S")
+    parts = ["Автообновляемый список рабочих VPN.", "Количество: %d  Обновленно: %s" % (n, stamp), "raw: " + RAW_LIVE, ""]
+    README_FILE.write_text(chr(10).join(parts), encoding="utf-8")
+    print("[readme] n=%d at %s" % (n, stamp), flush=True)
+
+'''
+              t = t.replace("\ndef main() -> int:", block + "\ndef main() -> int:", 1)
+          if "write_readme(len(out))" not in t:
+              t = t.replace(
+                  "write_live(out)\n    print(f\"[3/live] wrote {len(out)} → {OUT_FILE}\", flush=True)\n    publish_public_live(out)\n",
+                  "write_live(out)\n    print(f\"[3/live] wrote {len(out)} → {OUT_FILE}\", flush=True)\n    write_readme(len(out))\n    publish_public_live(out)\n",
+              )
+          p.write_text(t, encoding="utf-8")
+          print("patched", "бесплат" in t)
+          PY
+          python3 -m py_compile scripts/live_probe/probe_live.py
+          python3 scripts/live_probe/probe_live.py
+          n=$(grep -cve '^[[:space:]]*$' live.txt || echo 0)
+          stamp=$(TZ=Europe/Moscow date '+%d.%m.%Y %H:%M:%S')
+          printf '%s\n' "Автообновляемый список рабочих VPN." "Количество: ${n}  Обновленно: ${stamp}" "raw: https://raw.githubusercontent.com/Reed3130/live-vpn/main/live.txt" > README.md
+          cat README.md
+          wc -l live.txt
+          grep -ci бесплат live.txt || echo "besplat=0"
+      - name: Commit restore
+        run: |
+          git config user.name "avk-live-bot"
+          git config user.email "bot@users.noreply.github.com"
+          git add scripts/live_probe/probe_live.py live.txt README.md scripts/live_probe/status.json
+          git commit -m "fix: restore probe + filter Бесплатный + live refresh" || true
+          git push origin HEAD:main || true
