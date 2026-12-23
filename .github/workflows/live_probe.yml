@@ -41,14 +41,26 @@ jobs:
           head -3 live.txt || true
           cat scripts/live_probe/status.json || true
 
-      - name: Commit live.txt + status
+      - name: Update README (count + time)
+        run: |
+          set -e
+          n=$(grep -cve '^[[:space:]]*$' live.txt || echo 0)
+          stamp=$(TZ=Europe/Moscow date '+%d.%m.%Y %H:%M:%S')
+          printf '%s\n' \
+            "Автообновляемый список рабочих VPN." \
+            "Количество: ${n}  Обновленно: ${stamp}" \
+            "raw: https://raw.githubusercontent.com/Reed3130/live-vpn/main/live.txt" \
+            > README.md
+          cat README.md
+
+      - name: Commit live.txt + README + status
         run: |
           git config user.name "avk-live-bot"
           git config user.email "bot@users.noreply.github.com"
-          git add live.txt scripts/live_probe/status.json || true
+          git add live.txt README.md scripts/live_probe/status.json || true
           if git diff --staged --quiet; then
             echo "no changes"
           else
-            git commit -m "chore: live.txt (GH hourly cycle)"
+            git commit -m "chore: live.txt + README (hourly)"
             git push origin HEAD:main || true
           fi
