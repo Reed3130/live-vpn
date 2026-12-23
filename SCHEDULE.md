@@ -1,14 +1,40 @@
-# Live probe — 24 раза/сутки, 2 источника
+# Расписание прогона live-vpn
 
-| Источник | Когда (UTC) | Cron |
-|----------|-------------|------|
-| **GitHub Actions** | каждый чётный час :05 | `5 0,2,4,6,8,10,12,14,16,18,20,22 * * *` |
-| **Vercel Cron** | каждый нечётный час :10 | `10 1,3,5,7,9,11,13,15,17,19,21,23 * * *` |
+Цикл: download providers → filter → live.txt → README (количество + время).
 
-Итого **24 прогона/сутки**, каждый час срабатывает один из каналов.
+## Каналы (что уже работает)
 
-## Источники данных (скрипт)
-- providers.txt (Igareck WHITE-*)
-- EXTRA вместо white: `https://raw.githubusercontent.com/Diversan313/apex-parser/main/subs/main/alive_bs.txt`
+| Канал | Когда | Где |
+|-------|--------|-----|
+| **GitHub Actions primary** | каждый час в **:05 UTC** | `.github/workflows/live_probe.yml` |
+| **GitHub Actions backup** | каждый час в **:35 UTC** | `.github/workflows/live_probe_backup.yml` |
+| **Vercel Cron** | **1×/сутки** 12:15 UTC (лимит Hobby) | `vercel.json` → `/api/probe` |
+| **Ручной запуск** | Actions → Run workflow | оба workflow |
 
-Скрипт: `scripts/live_probe/probe_live.py` (в этом репо, без private clone).
+Public repo = минуты Actions бесплатно (с оговорками GitHub).
+
+## Дополнительно (нужен твой аккаунт, 2 минуты)
+
+### cron-job.org (бесплатный HTTP-cron)
+1. Зарегистрируйся на https://cron-job.org
+2. Create cronjob → URL:
+   `https://api.github.com/repos/Reed3130/live-vpn/actions/workflows/live_probe.yml/dispatches`
+3. Method: **POST**
+4. Headers:
+   - `Authorization: Bearer YOUR_GITHUB_PAT` (scope `repo` или `actions:write` + `contents:write`)
+   - `Accept: application/vnd.github+json`
+   - `Content-Type: application/json`
+5. Body: `{"ref":"main"}`
+6. Schedule: каждый час (или каждые 30 мин)
+
+Токен храни только в cron-job.org, не в публичном репо.
+
+### Cloudflare Workers Cron
+Бесплатно до 5 cron triggers; нужен аккаунт Cloudflare + Worker, который дергает тот же GitHub `workflow_dispatch` API.
+
+### Pro Vercel
+Снимет лимит «1 cron/день» — тогда можно вернуть multi-hour в `vercel.json`.
+
+## Не использовать
+- Публичный URL с зашитым PAT
+- Переписывание скрипта ради планировщика
