@@ -1,40 +1,30 @@
-# Расписание прогона live-vpn
+# live-vpn — всё в публичном репо
 
-Цикл: download providers → filter → live.txt → README (количество + время).
+Скрипт, провайдеры, white.txt, live.txt, Actions и Vercel — **только** `Reed3130/live-vpn`.
+Приватный AVK-VPN-private для прогона **не нужен**.
 
-## Каналы (что уже работает)
+## Цикл
+1. Скачать `providers.txt` (+ `white.txt` из этого же репо)
+2. Фильтры (UA, дубли, битые, OpenClash/mihomo schemes)
+3. Записать `live.txt` (только ссылки)
+4. Обновить README: Количество + Обновленно
+5. Commit/push
 
-| Канал | Когда | Где |
-|-------|--------|-----|
-| **GitHub Actions primary** | каждый час в **:05 UTC** | `.github/workflows/live_probe.yml` |
-| **GitHub Actions backup** | каждый час в **:35 UTC** | `.github/workflows/live_probe_backup.yml` |
-| **Vercel Cron** | **1×/сутки** 12:15 UTC (лимит Hobby) | `vercel.json` → `/api/probe` |
-| **Ручной запуск** | Actions → Run workflow | оба workflow |
+## Расписание
+| Канал | Когда |
+|-------|--------|
+| Actions primary | каждый час **:05 UTC** |
+| Actions backup | каждый час **:35 UTC** |
+| Vercel Hobby | **1×/сутки** 12:15 UTC |
+| Manual | Actions → Run workflow |
 
-Public repo = минуты Actions бесплатно (с оговорками GitHub).
+## Файлы
+- `scripts/live_probe/probe_live.py` — скрипт
+- `scripts/live_probe/providers.txt` — источники
+- `white.txt` — живые от приложений
+- `live.txt` — результат
+- `api/probe.js` + `vercel.json` — Vercel mirror
 
-## Дополнительно (нужен твой аккаунт, 2 минуты)
-
-### cron-job.org (бесплатный HTTP-cron)
-1. Зарегистрируйся на https://cron-job.org
-2. Create cronjob → URL:
-   `https://api.github.com/repos/Reed3130/live-vpn/actions/workflows/live_probe.yml/dispatches`
-3. Method: **POST**
-4. Headers:
-   - `Authorization: Bearer YOUR_GITHUB_PAT` (scope `repo` или `actions:write` + `contents:write`)
-   - `Accept: application/vnd.github+json`
-   - `Content-Type: application/json`
-5. Body: `{"ref":"main"}`
-6. Schedule: каждый час (или каждые 30 мин)
-
-Токен храни только в cron-job.org, не в публичном репо.
-
-### Cloudflare Workers Cron
-Бесплатно до 5 cron triggers; нужен аккаунт Cloudflare + Worker, который дергает тот же GitHub `workflow_dispatch` API.
-
-### Pro Vercel
-Снимет лимит «1 cron/день» — тогда можно вернуть multi-hour в `vercel.json`.
-
-## Не использовать
-- Публичный URL с зашитым PAT
-- Переписывание скрипта ради планировщика
+## cron-job.org (опционально)
+POST `https://api.github.com/repos/Reed3130/live-vpn/actions/workflows/live_probe.yml/dispatches`  
+Body: `{"ref":"main"}` + PAT в заголовке Authorization.
