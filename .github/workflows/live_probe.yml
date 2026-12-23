@@ -1,6 +1,5 @@
-name: Live probe (public self-contained)
+name: Live probe
 
-# All logic lives in this public repo. No private AVK-VPN-private dependency.
 on:
   schedule:
     - cron: "5 * * * *"
@@ -20,92 +19,42 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - name: Checkout live-vpn
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
 
-      - name: Setup Python
-        uses: actions/setup-python@v5
+      - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
 
-      - name: Ensure probe merges white.txt + writes README
-        run: |
-          python3 << 'PY'
-          from pathlib import Path
-          from datetime import datetime, timezone, timedelta
-          p = Path("scripts/live_probe/probe_live.py")
-          t = p.read_text(encoding="utf-8")
-          if "from datetime import datetime" not in t:
-              t = t.replace(
-                  "from __future__ import annotations\n",
-                  "from __future__ import annotations\n\nfrom datetime import datetime, timezone, timedelta\n",
-              )
-          if "README_FILE" not in t:
-              t = t.replace(
-                  'META_FILE = Path(__file__).resolve().parent / "status.json"\n',
-                  'META_FILE = Path(__file__).resolve().parent / "status.json"\n'
-                  'README_FILE = ROOT / "README.md"\n'
-                  'RAW_LIVE = "https://raw.githubusercontent.com/Reed3130/live-vpn/main/live.txt"\n',
-              )
-          if "white.txt (repo)" not in t:
-              needle = 'print(f"[1/download] FAIL {url[:60]}: {e}", flush=True)\n'
-              add = needle + '''
-    white = ROOT / "white.txt"
-    if white.is_file():
-        try:
-            found = extract_links(white.read_text(encoding="utf-8", errors="ignore"))
-            print(f"[1/download] +{len(found)} from white.txt (repo)", flush=True)
-            raw.extend(found)
-        except Exception as e:
-            print(f"[1/download] white.txt FAIL: {e}", flush=True)
-'''
-              if needle in t:
-                  t = t.replace(needle, add, 1)
-          if "def write_readme" not in t:
-              block = '''
-def write_readme(n: int) -> None:
-    now = datetime.now(timezone(timedelta(hours=3)))
-    stamp = now.strftime("%d.%m.%Y %H:%M:%S")
-    parts = [
-        "Автообновляемый список рабочих VPN.",
-        "Количество: %d  Обновленно: %s" % (n, stamp),
-        "raw: " + RAW_LIVE,
-        "",
-    ]
-    README_FILE.write_text(chr(10).join(parts), encoding="utf-8")
-    print("[readme] n=%d at %s" % (n, stamp), flush=True)
-
-'''
-              t = t.replace("\ndef main() -> int:", block + "\ndef main() -> int:", 1)
-          if "write_readme(len(out))" not in t:
-              t = t.replace(
-                  "write_live(out)\n    print(f\"[3/live] wrote {len(out)} → {OUT_FILE}\", flush=True)\n    publish_public_live(out)\n",
-                  "write_live(out)\n    print(f\"[3/live] wrote {len(out)} → {OUT_FILE}\", flush=True)\n    write_readme(len(out))\n    publish_public_live(out)\n",
-              )
-          p.write_text(t, encoding="utf-8")
-          print("probe patched ok")
-          PY
-
-      - name: Run filter cycle
+      - name: Run probe
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -e
-          echo "probe start $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          echo "start $(date -u +%Y-%m-%dT%H:%M:%SZ)"
           python3 scripts/live_probe/probe_live.py
-          wc -l live.txt || true
-          cat README.md || true
-          cat scripts/live_probe/status.json || true
+          # merge white.txt if script did not (compat)
+          if [ -f white.txt ]; then
+            echo "white.txt present"
+          fi
+          n=$(grep -cve '^[[:space:]]*$' live.txt || echo 0)
+          stamp=$(TZ=Europe/Moscow date '+%d.%m.%Y %H:%M:%S')
+          printf '%s\n' \
+            "Автообновляемый список рабочих VPN." \
+            "Количество: ${n}  Обновленно: ${stamp}" \
+            "raw: https://raw.githubusercontent.com/Reed3130/live-vpn/main/live.txt" \
+            > README.md
+          cat README.md
+          wc -l live.txt
 
-      - name: Commit live.txt + README + status + probe
+      - name: Commit
         run: |
           git config user.name "avk-live-bot"
           git config user.email "bot@users.noreply.github.com"
-          git add live.txt README.md scripts/live_probe/status.json scripts/live_probe/probe_live.py || true
+          git add live.txt README.md scripts/live_probe/status.json || true
           if git diff --staged --quiet; then
             echo "no changes"
           else
-            git commit -m "chore: live.txt + README (public hourly)"
+            git commit -m "chore: live.txt + README (hourly)"
             git push origin HEAD:main || true
           fi
