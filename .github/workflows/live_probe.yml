@@ -1,9 +1,9 @@
 name: Live probe (GH even hours)
 
-# 12 runs/day at even UTC hours. Odd hours → Vercel cron.
+# Hourly UTC. Vercel Hobby = 1x/day backup at 12:15 UTC.
 on:
   schedule:
-    - cron: "5 0,2,4,6,8,10,12,14,16,18,20,22 * * *"
+    - cron: "5 * * * *"
   workflow_dispatch:
   repository_dispatch:
     types: [live-probe, probe]
@@ -49,6 +49,6 @@ jobs:
           if git diff --staged --quiet; then
             echo "no changes"
           else
-            git commit -m "chore: live.txt (GH even-hour cycle)"
+            git commit -m "chore: live.txt (GH hourly cycle)"
             git push origin HEAD:main || true
           fi
