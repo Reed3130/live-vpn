@@ -6,6 +6,9 @@ on:
   workflow_dispatch:
   repository_dispatch:
     types: [live-probe, probe]
+  push:
+    paths:
+      - ".github/workflows/live_probe.yml"
 
 permissions:
   contents: write
@@ -25,18 +28,68 @@ jobs:
         with:
           python-version: "3.12"
 
+      - name: Restore probe if broken + filter Бесплатный
+        run: |
+          set -e
+          f=scripts/live_probe/probe_live.py
+          if ! grep -q "def main" "$f" 2>/dev/null; then
+            echo "probe broken — restoring from 249e9db"
+            curl -fsSL -o "$f" "https://raw.githubusercontent.com/Reed3130/live-vpn/249e9db/scripts/live_probe/probe_live.py"
+          fi
+          python3 << 'PY'
+          from pathlib import Path
+          p = Path("scripts/live_probe/probe_live.py")
+          t = p.read_text(encoding="utf-8")
+          if "бесплат" not in t:
+              old = """def is_bad_display_name(link: str) -> bool:
+    name = link_display_name(link)
+    low = (name or "").lower().strip()
+    frag = ""
+    if "#" in link:
+        frag = unquote(link.split("#", 1)[1]).lower().strip()
+    if low == "none" or frag == "none":
+        return True
+"""
+              new = """def is_bad_display_name(link: str) -> bool:
+    name = link_display_name(link)
+    low = (name or "").lower().strip()
+    frag = ""
+    if "#" in link:
+        frag = unquote(link.split("#", 1)[1]).lower().strip()
+    blob = (low + " " + frag + " " + link.lower())
+    if ("бесплат" in blob or "besplat" in blob or "free vpn" in blob or "freevpn" in blob or "vlessforu" in blob):
+        return True
+    if low == "none" or frag == "none":
+        return True
+"""
+              if old in t:
+                  t = t.replace(old, new, 1)
+          if "white.txt (repo)" not in t:
+              n2 = 'print(f"[1/download] FAIL {url[:60]}: {e}", flush=True)\n'
+              add = n2 + """
+    white = ROOT / "white.txt"
+    if white.is_file():
+        try:
+            found = extract_links(white.read_text(encoding="utf-8", errors="ignore"))
+            print(f"[1/download] +{len(found)} from white.txt (repo)", flush=True)
+            raw.extend(found)
+        except Exception as e:
+            print(f"[1/download] white.txt FAIL: {e}", flush=True)
+"""
+              if n2 in t:
+                  t = t.replace(n2, add, 1)
+          p.write_text(t, encoding="utf-8")
+          print("probe ready", "бесплат" in t)
+          PY
+          python3 -m py_compile scripts/live_probe/probe_live.py
+
       - name: Run probe
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -e
-          echo "start $(date -u +%Y-%m-%dT%H:%M:%SZ)"
           python3 scripts/live_probe/probe_live.py
-          # merge white.txt if script did not (compat)
-          if [ -f white.txt ]; then
-            echo "white.txt present"
-          fi
           n=$(grep -cve '^[[:space:]]*$' live.txt || echo 0)
           stamp=$(TZ=Europe/Moscow date '+%d.%m.%Y %H:%M:%S')
           printf '%s\n' \
@@ -45,16 +98,17 @@ jobs:
             "raw: https://raw.githubusercontent.com/Reed3130/live-vpn/main/live.txt" \
             > README.md
           cat README.md
-          wc -l live.txt
+          echo -n "besplat: "
+          grep -ci бесплат live.txt || echo 0
 
       - name: Commit
         run: |
           git config user.name "avk-live-bot"
           git config user.email "bot@users.noreply.github.com"
-          git add live.txt README.md scripts/live_probe/status.json || true
+          git add live.txt README.md scripts/live_probe/status.json scripts/live_probe/probe_live.py || true
           if git diff --staged --quiet; then
             echo "no changes"
           else
-            git commit -m "chore: live.txt + README (hourly)"
+            git commit -m "chore: live.txt + README (filter Безплатный)"
             git push origin HEAD:main || true
           fi
